@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>تحليل بيانات الكويكبات</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+--bg:#060614;--card:rgba(12,12,35,0.9);--glow:#00d4ff;--glow2:#7b2ff7;
+--glow3:#ff006e;--text:#e0e8ff;--muted:#6a7094;--border:rgba(0,212,255,0.12);
+}
+body{
+font-family:'Cairo',sans-serif;background:var(--bg);color:var(--text);
+min-height:100vh;overflow-x:hidden;direction:rtl;
+}
+#starsCanvas{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.nebula{
+position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0;
+}
+.nebula .cloud{
+position:absolute;border-radius:50%;filter:blur(80px);opacity:0;
+animation:drift linear infinite;
+}
+@keyframes drift{
+0%{transform:translate(0,0) scale(1);opacity:0}
+15%{opacity:1}
+50%{transform:translate(var(--dx),var(--dy)) scale(var(--sc));opacity:.8}
+85%{opacity:1}
+100%{transform:translate(calc(var(--dx)*2),calc(var(--dy)*2)) scale(1);opacity:0}
+}
+.aurora{
+position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0;
+background:
+linear-gradient(180deg,transparent 0%,rgba(0,212,255,0.03) 20%,transparent 40%,
+rgba(123,47,247,0.03) 60%,transparent 80%,rgba(255,0,110,0.02) 100%);
+background-size:100% 200%;
+animation:auroraShift 12s ease-in-out infinite alternate;
+}
+@keyframes auroraShift{
+0%{background-position:0% 0%}
+100%{background-position:0% 100%}
+}
+.mouse-glow{
+position:fixed;width:400px;height:400px;border-radius:50%;
+background:radial-gradient(circle,rgba(0,212,255,0.06) 0%,transparent 70%);
+pointer-events:none;z-index:0;transform:translate(-50%,-50%);
+transition:left .15s ease-out,top .15s ease-out;
+}
+.container{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:24px 20px}
+
+/* HEADER */
+header{text-align:center;padding:40px 0 30px}
+.orbit-system{position:relative;width:110px;height:110px;margin:0 auto 18px}
+.orbit-ring{
+position:absolute;border:1px solid rgba(0,212,255,0.15);border-radius:50%;
+top:50%;left:50%;transform:translate(-50%,-50%);
+}
+.orbit-ring:nth-child(1){width:60px;height:60px;animation:spin 6s linear infinite}
+.orbit-ring:nth-child(2){width:100px;height:100px;animation:spin 10s linear infinite reverse}
+.orbit-ring:nth-child(3){width:140px;height:140px;animation:spin 15s linear infinite}
+.orbit-center{
+position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+width:26px;height:26px;border-radius:50%;
+background:radial-gradient(circle,var(--glow),var(--glow2));
+box-shadow:0 0 30px rgba(0,212,255,0.6),0 0 60px rgba(123,47,247,0.3);
+animation:pulseGlow 2s ease-in-out infinite;
+}
+.orbit-dot{position:absolute;width:7px;height:7px;border-radius:50%;top:-3.5px;left:50%;margin-left:-3.5px}
+.orbit-dot:nth-child(4){background:var(--glow);box-shadow:0 0 8px var(--glow)}
+.orbit-dot:nth-child(5){background:var(--glow2);box-shadow:0 0 8px var(--glow2)}
+.orbit-dot:nth-child(6){background:var(--glow3);box-shadow:0 0 8px var(--glow3)}
+@keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+@keyframes pulseGlow{
+0%,100%{box-shadow:0 0 30px rgba(0,212,255,0.6),0 0 60px rgba(123,47,247,0.3)}
+50%{box-shadow:0 0 50px rgba(0,212,255,0.8),0 0 90px rgba(123,47,247,0.5)}
+}
+
+header h1{
+font-size:2.6rem;font-weight:900;
+background:linear-gradient(135deg,#00d4ff,#7b2ff7,#ff006e,#00d4ff);
+background-size:300% 300%;animation:gradShift 4s ease infinite;
+-webkit-background-clip:text;-webkit-text-fill-color:transparent;
+background-clip:text;letter-spacing:1px;opacity:0;
+animation:gradShift 4s ease infinite, fadeUp 1s .3s forwards;
+}
+header .subtitle{
+color:var(--muted);font-size:1rem;margin-top:8px;font-weight:300;
+opacity:0;animation:fadeUp 1s .6s forwards;
+}
+@keyframes gradShift{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+
+/* CARD */
+.card{
+background:var(--card);border:1px solid var(--border);border-radius:20px;
+padding:28px 32px;backdrop-filter:blur(20px);
+transition:all .4s cubic-bezier(.25,.8,.25,1);position:relative;overflow:hidden;
+opacity:0;transform:translateY(40px) scale(0.97);
+}
+.card.visible{opacity:1;transform:translateY(0) scale(1)}
+.card:hover{
+border-color:rgba(0,212,255,0.35);
+box-shadow:0 8px 50px rgba(0,212,255,0.1),inset 0 0 60px rgba(0,212,255,0.02);
+}
+.card::before{
+content:'';position:absolute;top:0;right:0;width:100%;height:3px;
+background:linear-gradient(90deg,transparent,var(--glow),var(--glow2),var(--glow3),transparent);
+opacity:0;transition:opacity .4s;
+}
+.card:hover::before{opacity:1}
+
+.card h3{
+font-size:1.15rem;font-weight:700;margin-bottom:6px;color:var(--text);
+display:flex;align-items:center;gap:10px;
+}
+.card h3 .icon{
+width:38px;height:38px;border-radius:12px;display:flex;align-items:center;
+justify-content:center;font-size:1.05rem;
+background:linear-gradient(135deg,rgba(0,212,255,0.12),rgba(123,47,247,0.12));
+border:1px solid rgba(0,212,255,0.15);transition:all .3s;
+}
+.card:hover h3 .icon{
+background:linear-gradient(135deg,rgba(0,212,255,0.25),rgba(123,47,247,0.25));
+box-shadow:0 0 15px rgba(0,212,255,0.2);transform:scale(1.1);
+}
+
+.card-desc{
+color:var(--muted);font-size:.82rem;margin-bottom:14px;margin-right:48px;
+display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+}
+.card-desc i{color:var(--glow);font-size:.75rem}
+
+.chart-wrap{position:relative;width:100%;height:480px}
+.chart-wrap canvas{width:100%!important;height:100%!important}
+
+/* FLOATING PARTICLES */
+.particle{
+position:fixed;pointer-events:none;z-index:0;border-radius:50%;
+animation:floatUp linear infinite;opacity:0;
+}
+@keyframes floatUp{
+0%{transform:translateY(100vh) rotate(0deg);opacity:0}
+10%{opacity:1}
+90%{opacity:1}
+100%{transform:translateY(-100px) rotate(360deg);opacity:0}
+}
+
+@media(max-width:700px){
+header h1{font-size:1.6rem}
+.chart-wrap{height:350px}
+.card{padding:20px 16px}
+.card-desc{margin-right:0}
+}
+</style>
+</head>
+<body>
+
+<canvas id="starsCanvas"></canvas>
+<div class="nebula" id="nebula"></div>
+<div class="aurora"></div>
+<div class="mouse-glow" id="mouseGlow"></div>
+
+<div class="container">
+
+<header>
+<div class="orbit-system">
+<div class="orbit-ring"><div class="orbit-dot"></div></div>
+<div class="orbit-ring"><div class="orbit-dot"></div></div>
+<div class="orbit-ring"><div class="orbit-dot"></div></div>
+<div class="orbit-center"></div>
+</div>
+<h1><i class="fa-solid fa-satellite"></i> المخطط التكراري &mdash; حزام الكويكبات الرئيسي</h1>
+<p class="subtitle"><i class="fa-solid fa-meteor"></i> توزيع الكويكبات حسب مسافتها عن الشمس (Semi-major axis)</p>
+</header>
+
+<div class="card" id="histCard">
+<h3>
+<span class="icon"><i class="fa-solid fa-chart-column"></i></span>
+Histogram &mdash; توزيع عدد الكويكبات في كل نطاق مسافات
+</h3>
+<div class="card-desc">
+<i class="fa-solid fa-circle-info"></i>
+<strong>المحور الأفقي (X):</strong>&nbsp;المسافة المتوسطة Semi-major axis (AU) &bull;
+<strong>المحور العمودي (Y):</strong>&nbsp;عدد الكويكبات في كل نطاق (Frequency) &bull;
+<strong>-bin width = 0.1 AU</strong>
+</div>
+<div class="chart-wrap"><canvas id="histChart"></canvas></div>
+</div>
+
+</div>
+
+<script>
+// ========== MOUSE GLOW ==========
+document.addEventListener('mousemove',e=>{
+const g=document.getElementById('mouseGlow');
+g.style.left=e.clientX+'px';g.style.top=e.clientY+'px';
+});
+
+// ========== NEBULA CLOUDS ==========
+(function(){
+const neb=document.getElementById('nebula');
+const cloudData=[
+{w:600,h:400,color:'rgba(123,47,247,0.12)',x:'-10%',y:'20%',dx:'30vw',dy:'10vh',sc:1.3,dur:25},
+{w:500,h:500,color:'rgba(0,212,255,0.1)',x:'70%',y:'-5%',dx:'-25vw',dy:'15vh',sc:1.5,dur:30},
+{w:700,h:350,color:'rgba(255,0,110,0.07)',x:'30%',y:'70%',dx:'15vw',dy:'-20vh',sc:1.2,dur:28},
+{w:400,h:400,color:'rgba(0,200,120,0.06)',x:'80%',y:'60%',dx:'-20vw',dy:'-10vh',sc:1.4,dur:22},
+{w:350,h:600,color:'rgba(255,214,0,0.05)',x:'5%',y:'50%',dx:'10vw',dy:'15vh',sc:1.1,dur:35},
+{w:500,h:300,color:'rgba(123,47,247,0.08)',x:'50%',y:'10%',dx:'-15vw',dy:'20vh',sc:1.6,dur:32},
+];
+cloudData.forEach(c=>{
+const el=document.createElement('div');
+el.className='cloud';
+el.style.cssText=`
+width:${c.w}px;height:${c.h}px;left:${c.x};top:${c.y};
+background:${c.color};--dx:${c.dx};--dy:${c.dy};--sc:${c.sc};
+animation-duration:${c.dur}s;animation-delay:${Math.random()*10}s;
+`;
+neb.appendChild(el);
+});
+})();
+
+// ========== FLOATING PARTICLES ==========
+function createParticle(){
+const p=document.createElement('div');p.className='particle';
+const s=Math.random()*4+1;
+const cols=['rgba(0,212,255,0.4)','rgba(123,47,247,0.4)','rgba(255,0,110,0.3)','rgba(255,214,0,0.3)'];
+const c=cols[Math.floor(Math.random()*cols.length)];
+p.style.cssText=`width:${s}px;height:${s}px;left:${Math.random()*100}%;background:${c};
+box-shadow:0 0 ${s*3}px ${c};animation-duration:${Math.random()*12+8}s;animation-delay:${Math.random()*5}s;`;
+document.body.appendChild(p);setTimeout(()=>p.remove(),25000);
+}
+setInterval(createParticle,400);
+for(let i=0;i<12;i++) setTimeout(createParticle,i*200);
+
+// ========== SCROLL REVEAL ==========
+const obs=new IntersectionObserver(es=>{
+es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('visible');obs.unobserve(e.target)}});
+},{threshold:0.08});
+setTimeout(()=>document.querySelectorAll('.card').forEach(el=>obs.observe(el)),50);
+
+// ========== DATA ==========
+const rawData=[
+{num:1,name:"Ceres",a:2.766,A:null,B:null,C:null,D:null},
+{num:2,name:"Pallas",a:2.77,A:2,B:2.05,C:2.025,D:524},
+{num:3,name:"Juno",a:2.671,A:2.05,B:2.1,C:2.075,D:116},
+{num:4,name:"Vesta",a:2.361,A:2.1,B:2.15,C:2.125,D:2584},
+{num:5,name:"Astraea",a:2.577,A:2.15,B:2.2,C:2.175,D:16172},
+{num:6,name:"Hebe",a:2.426,A:2.2,B:2.25,C:2.225,D:33709},
+{num:7,name:"Iris",a:2.386,A:2.25,B:2.3,C:2.275,D:48520},
+{num:8,name:"Flora",a:2.202,A:2.3,B:2.35,C:2.325,D:63762},
+{num:9,name:"Metis",a:2.387,A:2.35,B:2.4,C:2.375,D:68928},
+{num:10,name:"Hygiea",a:3.151,A:2.4,B:2.45,C:2.425,D:52167},
+{num:11,name:"Parthenope",a:2.452,A:2.45,B:2.5,C:2.475,D:19886},
+{num:12,name:"Victoria",a:2.335,A:2.5,B:2.55,C:2.525,D:33323},
+{num:13,name:"Egeria",a:2.576,A:2.55,B:2.6,C:2.575,D:76752},
+{num:14,name:"Irene",a:2.588,A:2.6,B:2.65,C:2.625,D:80788},
+{num:15,name:"Eunomia",a:2.642,A:2.65,B:2.7,C:2.675,D:71323},
+{num:16,name:"Psyche",a:2.926,A:2.7,B:2.75,C:2.725,D:63452},
+{num:17,name:"Thetis",a:2.473,A:2.75,B:2.8,C:2.775,D:62354},
+{num:18,name:"Melpomene",a:2.296,A:2.8,B:2.85,C:2.825,D:19907},
+{num:19,name:"Fortuna",a:2.442,A:2.85,B:2.9,C:2.875,D:23775},
+{num:20,name:"Massalia",a:2.408,A:2.9,B:2.95,C:2.925,D:18793},
+{num:21,name:"Lutetia",a:2.434,A:2.95,B:3,C:2.975,D:31753},
+{num:22,name:"Kalliope",a:2.909,A:3,B:3.05,C:3.025,D:48785},
+{num:23,name:"Thalia",a:2.629,A:3.05,B:3.1,C:3.075,D:67525},
+{num:24,name:"Themis",a:3.144,A:3.1,B:3.15,C:3.125,D:75167},
+{num:25,name:"Phocaea",a:2.401,A:3.15,B:3.2,C:3.175,D:68088},
+{num:26,name:"Proserpina",a:2.655,A:3.2,B:3.25,C:3.225,D:422},
+{num:27,name:"Euterpe",a:2.347,A:3.25,B:3.3,C:3.275,D:0},
+{num:28,name:"Bellona",a:2.778,A:3.3,B:3.35,C:3.325,D:0},
+{num:29,name:"Amphitrite",a:2.555,A:3.35,B:3.4,C:3.375,D:0},
+{num:30,name:"Urania",a:2.365,A:3.4,B:3.45,C:3.425,D:0},
+{num:31,name:"Euphrosyne",a:3.162,A:3.45,B:3.5,C:3.475,D:0}
+];
+
+const aValues=rawData.map(d=>d.a);
+
+Chart.defaults.color='#6a7094';
+Chart.defaults.borderColor='rgba(255,255,255,0.04)';
+Chart.defaults.font.family='Cairo';
+
+// ========== HISTOGRAM ==========
+(function(){
+const binWidth=0.1;
+const hMin=Math.floor(Math.min(...aValues)*10)/10;
+const hMax=Math.ceil(Math.max(...aValues)*10)/10;
+const bins=[];
+for(let b=hMin;b<hMax;b+=binWidth){
+const lo=parseFloat(b.toFixed(2));
+const hi=parseFloat((b+binWidth).toFixed(2));
+const inBin=rawData.filter(d=>d.a>=lo&&d.a<hi);
+bins.push({lo,hi,count:inBin.length,asteroids:inBin.map(d=>'('+d.num+') '+d.name)});
+}
+if(bins.length&&bins[bins.length-1].count===0&&bins.length>2) bins.pop();
+
+const binLabels=bins.map(b=>b.lo.toFixed(1)+' – '+b.hi.toFixed(1));
+const binCounts=bins.map(b=>b.count);
+
+const barColors=bins.map((_,i)=>{
+const t=i/(bins.length-1||1);
+const r=Math.round(0+t*255);
+const g=Math.round(180-t*100);
+const bl=Math.round(255-t*150);
+return `rgba(${r},${g},${bl},0.85)`;
+});
+const borderColors=bins.map((_,i)=>{
+const t=i/(bins.length-1||1);
+const r=Math.round(0+t*255);
+const g=Math.round(180-t*100);
+const bl=Math.round(255-t*150);
+return `rgba(${r},${g},${bl},1)`;
+});
+
+new Chart(document.getElementById('histChart'),{
+type:'bar',
+data:{
+labels:binLabels,
+datasets:[{
+label:'عدد الكويكبات',
+data:binCounts,
+backgroundColor:barColors,
+borderColor:borderColors,
+borderWidth:1.5,
+borderRadius:{topLeft:8,topRight:8},
+barPercentage:1.0,
+categoryPercentage:1.0
+}]
+},
+options:{
+responsive:true,maintainAspectRatio:false,
+animation:{duration:1600,easing:'easeOutQuart',
+onProgress:function(animation){
+const chart=animation.chart;
+const ctx=chart.ctx;
+ctx.save();
+ctx.font='bold 13px Cairo';
+ctx.fillStyle='#ffffff';
+ctx.textAlign='center';
+ctx.textBaseline='bottom';
+chart.data.datasets[0].data.forEach((v,i)=>{
+if(v>0){
+const meta=chart.getDatasetMeta(0);
+const bar=meta.data[i];
+ctx.fillText(v,bar.x,bar.y-8);
+}
+});
+ctx.restore();
+}
+},
+plugins:{
+legend:{display:false},
+tooltip:{
+backgroundColor:'rgba(6,6,20,0.95)',borderColor:'rgba(0,212,255,0.3)',borderWidth:1,
+titleFont:{family:'Cairo',weight:'700',size:13},bodyFont:{family:'Cairo',size:12},
+padding:14,
+callbacks:{
+title:ctx=>{
+const bin=bins[ctx[0].dataIndex];
+return ['النطاق: '+bin.lo.toFixed(2)+' – '+bin.hi.toFixed(2)+' AU'];
+},
+label:ctx=>{
+const bin=bins[ctx.dataIndex];
+const lines=['عدد الكويكبات: '+bin.count];
+if(bin.asteroids.length){
+lines.push('');
+lines.push('الكويكبات:');
+bin.asteroids.forEach(a=>lines.push('  ● '+a));
+}
+return lines;
+}
+}
+}
+},
+scales:{
+y:{
+beginAtZero:true,
+title:{
+display:true,
+text:'عدد الكويكبات (Frequency)',
+font:{family:'Cairo',size:13,weight:'700'},
+color:'#8a90b4',padding:{bottom:8}
+},
+grid:{color:'rgba(255,255,255,0.04)'},
+ticks:{font:{family:'Cairo',size:12},stepSize:1,padding:6}
+},
+x:{
+title:{
+display:true,
+text:'المسافة المتوسطة عن الشمس Semi-major axis (AU)',
+font:{family:'Cairo',size:13,weight:'700'},
+color:'#8a90b4',padding:{top:8}
+},
+grid:{display:false},
+ticks:{font:{family:'Cairo',size:11},maxRotation:50,minRotation:30,padding:6}
+}
+}
+},
+plugins:[{
+id:'kirkwoodGaps',
+afterDraw(chart){
+const ctx=chart.ctx;
+const yScale=chart.scales.y;
+const meta=chart.getDatasetMeta(0);
+ctx.save();
+ctx.setLineDash([6,4]);
+ctx.lineWidth=2;
+ctx.font='bold 11px Cairo';
+ctx.textAlign='center';
+
+const gaps=[
+{au:2.50,label:'Kirkwood 3:1',color:'rgba(255,0,110,0.65)'},
+{au:3.275,label:'Kirkwood 2:1',color:'rgba(255,140,0,0.6)'}
+];
+
+gaps.forEach(g=>{
+const idx=bins.findIndex(b=>g.au>=b.lo&&g.au<b.hi);
+if(idx>=0){
+const bar=meta.data[idx];
+if(bar){
+ctx.strokeStyle=g.color;
+ctx.beginPath();
+ctx.moveTo(bar.x,yScale.top+18);
+ctx.lineTo(bar.x,yScale.bottom);
+ctx.stroke();
+ctx.fillStyle=g.color;
+ctx.fillText(g.lbl||g.label,bar.x,yScale.top+12);
+}
+}
+});
+
+// Sun marker on the left side
+const firstBar=meta.data[0];
+if(firstBar){
+ctx.setLineDash([]);
+ctx.strokeStyle='rgba(255,214,0,0.5)';
+ctx.lineWidth=1.5;
+ctx.beginPath();
+ctx.moveTo(firstBar.x-25,yScale.top+18);
+ctx.lineTo(firstBar.x-25,yScale.bottom);
+ctx.stroke();
+ctx.fillStyle='rgba(255,214,0,0.7)';
+ctx.font='bold 11px Cairo';
+ctx.fillText('☀ الشمس',firstBar.x-25,yScale.top+30);
+}
+
+ctx.restore();
+}
+}]
+});
+})();
+
+// ========== STARS + SHOOTING STARS ==========
+(function(){
+const c=document.getElementById('starsCanvas');
+const ctx=c.getContext('2d');
+let w,h,stars=[];
+let shootingStars=[];
+
+function resize(){
+w=c.width=window.innerWidth;h=c.height=window.innerHeight;
+stars=[];
+for(let i=0;i<250;i++) stars.push({
+x:Math.random()*w,y:Math.random()*h,
+r:Math.random()*1.8+.2,a:Math.random(),
+da:Math.random()*.025-.0125,
+vx:(Math.random()-.5)*.15,vy:(Math.random()-.5)*.1,
+color:Math.random()>.85?'rgba(0,212,255,':'rgba(200,220,255,'
+});
+}
+
+function spawnShootingStar(){
+shootingStars.push({
+x:Math.random()*w*0.8,
+y:Math.random()*h*0.4,
+len:Math.random()*120+60,
+speed:Math.random()*8+6,
+angle:Math.PI/4+Math.random()*.3,
+life:1,
+decay:Math.random()*.015+.01
+});
+}
+
+function draw(){
+ctx.clearRect(0,0,w,h);
+
+// Draw stars with slow drift
+stars.forEach(s=>{
+s.a+=s.da;
+if(s.a>1||s.a<0) s.da*=-1;
+s.x+=s.vx;s.y+=s.vy;
+if(s.x<0) s.x=w;if(s.x>w) s.x=0;
+if(s.y<0) s.y=h;if(s.y>h) s.y=0;
+ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);
+ctx.fillStyle=s.color+s.a+')';ctx.fill();
+if(s.r>1.2){
+ctx.beginPath();ctx.arc(s.x,s.y,s.r*3,0,Math.PI*2);
+ctx.fillStyle=s.color+(s.a*0.15)+')';ctx.fill();
+}
+});
+
+// Draw shooting stars
+if(Math.random()<0.008) spawnShootingStar();
+shootingStars=shootingStars.filter(ss=>{
+ss.x+=Math.cos(ss.angle)*ss.speed;
+ss.y+=Math.sin(ss.angle)*ss.speed;
+ss.life-=ss.decay;
+if(ss.life<=0) return false;
+const tailX=ss.x-Math.cos(ss.angle)*ss.len;
+const tailY=ss.y-Math.sin(ss.angle)*ss.len;
+const grad=ctx.createLinearGradient(tailX,tailY,ss.x,ss.y);
+grad.addColorStop(0,'rgba(200,220,255,0)');
+grad.addColorStop(1,`rgba(200,220,255,${ss.life})`);
+ctx.strokeStyle=grad;
+ctx.lineWidth=1.5;
+ctx.beginPath();ctx.moveTo(tailX,tailY);ctx.lineTo(ss.x,ss.y);ctx.stroke();
+// head glow
+ctx.beginPath();ctx.arc(ss.x,ss.y,2,0,Math.PI*2);
+ctx.fillStyle=`rgba(255,255,255,${ss.life})`;ctx.fill();
+return true;
+});
+
+requestAnimationFrame(draw);
+}
+resize();draw();window.addEventListener('resize',resize);
+})();
+</script>
+</body>
+</html>
