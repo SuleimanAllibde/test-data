@@ -150,10 +150,37 @@ animation:floatUp linear infinite;opacity:0;
 }
 
 @media(max-width:700px){
-header h1{font-size:1.6rem}
-.chart-wrap{height:350px}
-.card{padding:20px 16px}
-.card-desc{margin-right:0}
+header h1{font-size:1.4rem}
+header .subtitle{font-size:.85rem}
+.orbit-system{width:70px;height:70px;margin-bottom:12px}
+.orbit-ring:nth-child(1){width:40px;height:40px}
+.orbit-ring:nth-child(2){width:65px;height:65px}
+.orbit-ring:nth-child(3){width:90px;height:90px}
+.orbit-center{width:18px;height:18px}
+.orbit-dot{width:5px;height:5px;top:-2.5px;margin-left:-2.5px}
+.chart-wrap{height:300px}
+.card{padding:16px 14px;border-radius:16px}
+.card h3{font-size:1rem;gap:8px}
+.card h3 .icon{width:32px;height:32px;font-size:.9rem;border-radius:10px}
+.card-desc{margin-right:0;font-size:.75rem;flex-direction:column;align-items:flex-start;gap:4px}
+.container{padding:12px 10px}
+.mouse-glow{display:none}
+}
+@media(min-width:701px)and (max-width:1024px){
+header h1{font-size:2rem}
+.chart-wrap{height:400px}
+.card{padding:22px 24px}
+}
+@media(max-width:380px){
+header h1{font-size:1.15rem}
+.chart-wrap{height:260px}
+.card h3{font-size:.9rem}
+.card-desc{font-size:.7rem}
+}
+@media (hover:none)and (pointer:coarse){
+.mouse-glow{display:none}
+.card:hover{transform:none;box-shadow:none}
+.card:hover::before{opacity:0}
 }
 </style>
 </head>
@@ -223,6 +250,9 @@ neb.appendChild(el);
 });
 })();
 
+// ========== MOBILE CHECK ==========
+const isMobile=window.innerWidth<700;
+
 // ========== FLOATING PARTICLES ==========
 function createParticle(){
 const p=document.createElement('div');p.className='particle';
@@ -233,8 +263,8 @@ p.style.cssText=`width:${s}px;height:${s}px;left:${Math.random()*100}%;backgroun
 box-shadow:0 0 ${s*3}px ${c};animation-duration:${Math.random()*12+8}s;animation-delay:${Math.random()*5}s;`;
 document.body.appendChild(p);setTimeout(()=>p.remove(),25000);
 }
-setInterval(createParticle,400);
-for(let i=0;i<12;i++) setTimeout(createParticle,i*200);
+setInterval(createParticle,isMobile?800:400);
+for(let i=0;i<(isMobile?6:12);i++) setTimeout(createParticle,i*200);
 
 // ========== SCROLL REVEAL ==========
 const obs=new IntersectionObserver(es=>{
@@ -278,10 +308,12 @@ const rawData=[
 ];
 
 const aValues=rawData.map(d=>d.a);
+const isMob=window.innerWidth<700;
 
 Chart.defaults.color='#6a7094';
 Chart.defaults.borderColor='rgba(255,255,255,0.04)';
 Chart.defaults.font.family='Cairo';
+Chart.defaults.font.size=isMob?10:12;
 
 // ========== HISTOGRAM ==========
 (function(){
@@ -337,7 +369,7 @@ onProgress:function(animation){
 const chart=animation.chart;
 const ctx=chart.ctx;
 ctx.save();
-ctx.font='bold 13px Cairo';
+ctx.font=`bold ${isMob?10:13}px Cairo`;
 ctx.fillStyle='#ffffff';
 ctx.textAlign='center';
 ctx.textBaseline='bottom';
@@ -345,7 +377,7 @@ chart.data.datasets[0].data.forEach((v,i)=>{
 if(v>0){
 const meta=chart.getDatasetMeta(0);
 const bar=meta.data[i];
-ctx.fillText(v,bar.x,bar.y-8);
+ctx.fillText(v,bar.x,bar.y-(isMob?5:8));
 }
 });
 ctx.restore();
@@ -355,7 +387,7 @@ plugins:{
 legend:{display:false},
 tooltip:{
 backgroundColor:'rgba(6,6,20,0.95)',borderColor:'rgba(0,212,255,0.3)',borderWidth:1,
-titleFont:{family:'Cairo',weight:'700',size:13},bodyFont:{family:'Cairo',size:12},
+titleFont:{family:'Cairo',weight:'700',size:isMob?11:13},bodyFont:{family:'Cairo',size:isMob?10:12},
 padding:14,
 callbacks:{
 title:ctx=>{
@@ -380,22 +412,22 @@ y:{
 beginAtZero:true,
 title:{
 display:true,
-text:'عدد الكويكبات (Frequency)',
-font:{family:'Cairo',size:13,weight:'700'},
+text:isMob?'عدد الكويكبات':'عدد الكويكبات (Frequency)',
+font:{family:'Cairo',size:isMob?11:13,weight:'700'},
 color:'#8a90b4',padding:{bottom:8}
 },
 grid:{color:'rgba(255,255,255,0.04)'},
-ticks:{font:{family:'Cairo',size:12},stepSize:1,padding:6}
+ticks:{font:{family:'Cairo',size:isMob?10:12},stepSize:1,padding:6}
 },
 x:{
 title:{
 display:true,
-text:'المسافة المتوسطة عن الشمس Semi-major axis (AU)',
-font:{family:'Cairo',size:13,weight:'700'},
+text:isMob?'Semi-major axis (AU)':'المسافة المتوسطة عن الشمس Semi-major axis (AU)',
+font:{family:'Cairo',size:isMob?10:13,weight:'700'},
 color:'#8a90b4',padding:{top:8}
 },
 grid:{display:false},
-ticks:{font:{family:'Cairo',size:11},maxRotation:50,minRotation:30,padding:6}
+ticks:{font:{family:'Cairo',size:isMob?9:11},maxRotation:isMob?60:50,minRotation:isMob?45:30,padding:6}
 }
 }
 },
@@ -408,7 +440,7 @@ const meta=chart.getDatasetMeta(0);
 ctx.save();
 ctx.setLineDash([6,4]);
 ctx.lineWidth=2;
-ctx.font='bold 11px Cairo';
+ctx.font=`bold ${isMob?9:11}px Cairo`;
 ctx.textAlign='center';
 
 const gaps=[
@@ -443,7 +475,7 @@ ctx.moveTo(firstBar.x-25,yScale.top+18);
 ctx.lineTo(firstBar.x-25,yScale.bottom);
 ctx.stroke();
 ctx.fillStyle='rgba(255,214,0,0.7)';
-ctx.font='bold 11px Cairo';
+ctx.font=`bold ${isMob?9:11}px Cairo`;
 ctx.fillText('☀ الشمس',firstBar.x-25,yScale.top+30);
 }
 
@@ -463,7 +495,8 @@ let shootingStars=[];
 function resize(){
 w=c.width=window.innerWidth;h=c.height=window.innerHeight;
 stars=[];
-for(let i=0;i<250;i++) stars.push({
+const count=isMobile?100:250;
+for(let i=0;i<count;i++) stars.push({
 x:Math.random()*w,y:Math.random()*h,
 r:Math.random()*1.8+.2,a:Math.random(),
 da:Math.random()*.025-.0125,
@@ -503,7 +536,7 @@ ctx.fillStyle=s.color+(s.a*0.15)+')';ctx.fill();
 });
 
 // Draw shooting stars
-if(Math.random()<0.008) spawnShootingStar();
+if(Math.random()<(isMobile?0.003:0.008)) spawnShootingStar();
 shootingStars=shootingStars.filter(ss=>{
 ss.x+=Math.cos(ss.angle)*ss.speed;
 ss.y+=Math.sin(ss.angle)*ss.speed;
